@@ -138,7 +138,7 @@
       <!-- Endpoint: GET /pricelist/tcc/search -->
       <section class="doc-section" id="endpoint-tcc-search">
         <h2>GET /pricelist/tcc/search</h2>
-        <p>Search TCC prices by NDC, GPI, or term. Returns only entries with a <code class="inline-code">tcc_channel</code>. Accepts the same query parameters as <code class="inline-code">/pricelist/tcc</code>, including <code class="inline-code">address</code> for pharmacy geo-lookup.</p>
+        <p>Search TCC prices by NDC, GPI, or term. Returns only entries with a <code class="inline-code">tcc_channel</code>. Accepts the same query parameters as <code class="inline-code">/pricelist/search</code>, including <code class="inline-code">address</code> for pharmacy geo-lookup. Returns at most 50 entries, best name matches first; the full match count is in the <code class="inline-code">X-Total-Count</code> header. See <a href="index.html#search-result-limit">Search Result Limit</a>.</p>
 
         <div class="endpoint">
           <div class="endpoint-header">
@@ -206,7 +206,7 @@
             <tr>
               <td class="field-name">sample_pack_price</td>
               <td><span class="field-type">number</span></td>
-              <td><code class="inline-code">price_per_unit × pack_size × ndc_count</code></td>
+              <td><code class="inline-code">price_per_unit × sample size</code>, rounded to cents, where the sample size is the product's configured TCC sample size when it has one (e.g. 1 tablet, or 28 for a birth-control pack), otherwise the entry's <code class="inline-code">sample_pack_size</code>. Computed from the unrounded unit price, so it can differ by a cent from multiplying out the 5-place <code class="inline-code">price_per_unit</code>. The configured TCC sample size isn't returned as a field; when it differs from <code class="inline-code">sample_pack_size</code>, use <code class="inline-code">units</code> to price an exact amount.</td>
             </tr>
             <tr>
               <td class="field-name">sample_pack_price_w_dispensing</td>
@@ -416,7 +416,7 @@
             <span class="code-block-lang">Formula</span>
             <button class="copy-btn">Copy</button>
           </div>
-          <pre>patient_total = (sample_pack_size × price_per_unit)
+          <pre>patient_total = sample_pack_price   <span class="tok-cmd">// sample size × price_per_unit (see the channel schema)</span>
               + pharmacy_dispensing_fee
               + admin_fee</pre>
         </div>
@@ -428,7 +428,7 @@
             <span class="code-block-lang">Formula</span>
             <button class="copy-btn">Copy</button>
           </div>
-          <pre>patient_total_at_chain = (sample_pack_size × price_per_unit)
+          <pre>patient_total_at_chain = sample_pack_price
                         + pharmacies[i].pharmacy_dispensing_fee
                         + admin_fee
 

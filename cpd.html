@@ -79,7 +79,7 @@
       <section class="doc-section" id="overview">
         <h2>Overview</h2>
         <p><strong>CPD (Cost Plus Drugs)</strong> is the mail-order direct-to-consumer channel. Patients order online and receive medications shipped to their door. Pricing includes both cash and insurance tracks.</p>
-        <p>CPD channel data is returned in the <code class="inline-code">cpd_channel</code> field on each <a href="index.html#schema-pricelistentry">PriceListEntry</a>. This field is <code class="inline-code">null</code> for items not available on the CPD channel.</p>
+        <p>CPD channel data is returned in the <code class="inline-code">cpd_channel</code> field on each <a href="index.html#schema-pricelistentry">PriceListEntry</a>. This field is omitted for items not available on the CPD channel.</p>
 
         <div class="info-box">
           <div class="info-box-row">
@@ -137,7 +137,7 @@
       <!-- Endpoint: GET /pricelist/cpd/search -->
       <section class="doc-section" id="endpoint-search">
         <h2>GET /pricelist/cpd/search</h2>
-        <p>Search the CPD price list by NDC or term. Returns only entries available on the CPD channel.</p>
+        <p>Search the CPD price list by NDC or term. Returns only entries available on the CPD channel. Returns at most 50 entries, best name matches first; the full match count is in the <code class="inline-code">X-Total-Count</code> header. See <a href="index.html#search-result-limit">Search Result Limit</a>.</p>
 
         <div class="endpoint">
           <div class="endpoint-header">
@@ -151,7 +151,7 @@
 
         <div class="callout info">
           <span class="callout-icon">ℹ️</span>
-          <span>Provide <strong>at least one</strong> of <code class="inline-code">ndc</code> or <code class="inline-code">term</code>.</span>
+          <span>Provide <strong>one</strong> of <code class="inline-code">ndc</code>, <code class="inline-code">gpi</code> or <code class="inline-code">term</code> (checked in that order).</span>
         </div>
 
         <h3>Query Parameters</h3>
@@ -333,12 +333,12 @@
             <tr>
               <td class="field-name">price_per_unit</td>
               <td><span class="field-type">number</span></td>
-              <td>USD per unit, inclusive of CPD markup.</td>
+              <td>USD per unit, inclusive of CPD markup, rounded to at most 5 decimal places.</td>
             </tr>
             <tr>
               <td class="field-name">sample_pack_price</td>
               <td><span class="field-type">string</span></td>
-              <td><code class="inline-code">sample_pack_size × price_per_unit</code>, formatted to 2 decimal places (e.g., <code class="inline-code">"2.10"</code>).</td>
+              <td><code class="inline-code">sample_pack_size × price_per_unit</code>, formatted to 2 decimal places (e.g., <code class="inline-code">"2.10"</code>). Computed from the unrounded unit cost and rounded once, half to even, so it can differ by a cent from multiplying out the 5-place <code class="inline-code">price_per_unit</code>.</td>
             </tr>
             <tr>
               <td class="field-name">sample_pack_price_total_to_patient_without_shipping</td>
@@ -348,12 +348,12 @@
             <tr>
               <td class="field-name">sample_pack_price_w_shipping_dispensing</td>
               <td><span class="field-type">string</span></td>
-              <td><code class="inline-code">sample_pack_price + shipping_cost + dispensing_fee</code>, formatted to 2 decimal places. Top-level only — not repeated inside each <code class="inline-code">sample_pricing</code> entry.</td>
+              <td><code class="inline-code">sample_pack_price + cash_dispensing_fee + cash_shipping_cost</code>, formatted to 2 decimal places. Top-level only — not repeated inside each <code class="inline-code">sample_pricing</code> entry.</td>
             </tr>
             <tr>
               <td class="field-name">sample_pricing</td>
               <td><span class="field-type">SamplePricing[]</span></td>
-              <td>Pricing for 3 dispense quantities: 1×, 2×, and 3× the default sample size (typically 30/60/90 for pills; 1/2/3 for non-pills).</td>
+              <td>Pricing for 3 dispense quantities: 1×, 2×, and 3× the default sample size (typically 30/60/90 for pills; 1/2/3 packages for non-pills).</td>
             </tr>
             <tr>
               <td class="field-name">requested_quantity_pricing</td>

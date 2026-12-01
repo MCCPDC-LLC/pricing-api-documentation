@@ -83,8 +83,11 @@
         <p>The MCP server is a thin proxy: every tool call ultimately hits the same read-only
         endpoints described in the <a href="index.html">Pricing &amp; Network API</a> reference
         (<code class="inline-code">/pricelist/*</code>, <code class="inline-code">/pharmacies/tcc</code>).
-        It adds no pricing logic of its own except for the multi-prescription order estimator, which
-        applies CPD's per-order dispensing and shipping rules on top of the raw price list data.</p>
+        Prices come from the API unchanged. On top of them the server adds a delivered
+        <code class="inline-code">bottom_line</code> total per result, the multi-prescription order estimators (which
+        apply CPD's per-prescription dispensing fee and per-shipment shipping rules), and
+        result handling for AI clients: search results are ranked and capped, listings with no
+        current price are left out, and the full catalogs are paged.</p>
         <p>Use it to let Claude (or any MCP-compatible client) answer questions like &ldquo;what would
         my three prescriptions cost delivered in one 90-day order?&rdquo; with real, current pricing
         instead of guessing.</p>
@@ -160,25 +163,27 @@
         <table class="schema-table">
           <thead><tr><th>Tool</th><th>Description</th></tr></thead>
           <tbody>
-            <tr><td class="field-name">search</td><td>Free-text search across CPD and TCC by name, NDC, GPI, or strength — accepts a combined query like &ldquo;atorvastatin 20mg&rdquo; and splits it into name + strength automatically.</td></tr>
+            <tr><td class="field-name">search</td><td>Free-text search across CPD and TCC by medication name (generic or brand) with an optional strength — accepts a combined query like &ldquo;atorvastatin 20mg&rdquo; and splits it into name + strength automatically. List several medications separated by commas (e.g. &ldquo;atorvastatin 20mg 90 tablets, lisinopril 10mg&rdquo;) to price them as one order; the result then includes <code class="inline-code">order_totals</code> for mail order and TCC pickup. For NDC or GPI lookups, use <code class="inline-code">pricelist_search</code>.</td></tr>
             <tr><td class="field-name">pricelist_all</td><td>Every entry across CPD &amp; TCC.</td></tr>
             <tr><td class="field-name">pricelist_cpd</td><td>CPD (mail-order) channel entries only.</td></tr>
             <tr><td class="field-name">pricelist_tcc</td><td>TCC (retail network) channel entries only.</td></tr>
             <tr><td class="field-name">pricelist_search</td><td>Search across all channels by <code class="inline-code">ndc</code>, <code class="inline-code">gpi</code>, or <code class="inline-code">term</code>, with optional <code class="inline-code">strength</code> and <code class="inline-code">no_substitutions</code>.</td></tr>
             <tr><td class="field-name">pricelist_cpd_search</td><td>Same search, scoped to the CPD channel.</td></tr>
-            <tr><td class="field-name">pricelist_tcc_search</td><td>Same search, scoped to the TCC channel. Accepts <code class="inline-code">address</code> to include the nearest 20 participating pharmacies.</td></tr>
+            <tr><td class="field-name">pricelist_tcc_search</td><td>Same search, scoped to the TCC channel. For nearby pharmacies, use <code class="inline-code">pharmacies_tcc</code>, or <code class="inline-code">order_estimate_tcc</code> with an <code class="inline-code">address</code> for pharmacy-specific pickup prices.</td></tr>
             <tr><td class="field-name">pricelist_cpd_simplified</td><td>CPD pricing as simplified, patient-facing sentences and metadata.</td></tr>
             <tr><td class="field-name">pricelist_treatment_categories</td><td>Lists the treatment/condition categories available, for mapping a health condition (e.g. &ldquo;scabies&rdquo;) to a searchable category.</td></tr>
           </tbody>
         </table>
         <p>The <code class="inline-code">search</code> tool and all <code class="inline-code">pricelist_*_search</code> tools accept optional <code class="inline-code">units</code> or <code class="inline-code">packs</code> to price a specific amount instead of the default pack size: any whole number of units for splittable products, or whole packages for non-splittable ones. Each result's <code class="inline-code">bottom_line</code> then reflects that amount. See <a href="index.html#custom-quantity">Custom Quantity Pricing</a>.</p>
+        <p>These tools return the best <strong>20</strong> matches by default, ranked with exact name matches first. Pass <code class="inline-code">limit</code> (1–50) to change that. When more listings matched, the result includes <code class="inline-code">total_results</code> and the summary suggests adding a strength to narrow the search. Listings with no current price are left out. See <a href="index.html#search-result-limit">Search Result Limit</a> for the underlying API's 50-entry limit.</p>
+        <p>The full-catalog tools (<code class="inline-code">pricelist_all</code>, <code class="inline-code">pricelist_cpd</code>, <code class="inline-code">pricelist_tcc</code>, <code class="inline-code">pricelist_cpd_simplified</code>) are paged: they return <strong>50</strong> entries per page by default. Pass <code class="inline-code">page</code> (starting at 1) and <code class="inline-code">page_size</code> (1–100). Each result includes <code class="inline-code">page</code>, <code class="inline-code">page_size</code>, <code class="inline-code">total_results</code>, <code class="inline-code">total_pages</code> and <code class="inline-code">next_page</code>, which is <code class="inline-code">null</code> on the last page. Listings with no current price are left out before paging (except in <code class="inline-code">pricelist_cpd_simplified</code>, which only lists CPD prices).</p>
       </section>
 
       <!-- Tools: Order Estimation -->
       <section class="doc-section" id="tools-orders">
         <h2>Order Estimation Tools</h2>
-        <p>These apply CPD's per-order billing rules — pharmacy labor charged once per shipment,
-        cold-chain items combined into their own separate shipment — on top of raw price list data.</p>
+        <p>These apply CPD's billing rules — a dispensing fee per prescription, shipping charged once
+        per shipment, cold-chain items combined into their own separate shipment — on top of raw price list data.</p>
         <table class="schema-table">
           <thead><tr><th>Tool</th><th>Description</th></tr></thead>
           <tbody>

@@ -40,6 +40,7 @@
         <a href="#exclude-fields">Exclude Fields</a>
         <a href="#treatment-category-filter">Treatment Category Filter</a>
         <a href="#custom-quantity">Custom Quantity Pricing</a>
+        <a href="#search-result-limit">Search Result Limit</a>
       </nav>
     </div>
     <div class="sidebar-section">
@@ -114,6 +115,10 @@
             <span class="info-box-label">Response format</span>
             <span class="info-box-value">application/json</span>
           </div>
+          <div class="info-box-row">
+            <span class="info-box-label">Compression</span>
+            <span class="info-box-value">Brotli, gzip or deflate per the request's Accept-Encoding (responses over 1 KB)</span>
+          </div>
         </div>
       </section>
 
@@ -153,7 +158,7 @@
       <!-- Exclude Fields -->
       <section class="doc-section" id="exclude-fields">
         <h2>Exclude Fields</h2>
-        <p>All endpoints accept the query parameter <code class="inline-code">exclude_fields</code>, allowing callers to omit fields they don't need and reduce response size.</p>
+        <p>The price list and search endpoints (<code class="inline-code">/pricelist/all</code>, <code class="inline-code">/pricelist/cpd</code>, <code class="inline-code">/pricelist/tcc</code>, <code class="inline-code">/pricelist/cpdapn</code>, <code class="inline-code">/pricelist/search</code> and the channel <code class="inline-code">/search</code> endpoints) accept the query parameter <code class="inline-code">exclude_fields</code>, allowing callers to omit fields they don't need and reduce response size. <code class="inline-code">/pricelist/cpd/simplified</code>, <code class="inline-code">/pricelist/treatment-categories</code> and the <code class="inline-code">/pharmacies</code> endpoints don't support it.</p>
         <p>Pass a comma-separated list of field names. To exclude a nested field, use dot notation:</p>
         <div class="code-block">
           <div class="code-block-header">
@@ -244,6 +249,32 @@ treatment_category=High%20Cholesterol,Diabetes</pre>
         </div>
       </section>
 
+      <!-- Search Result Limit -->
+      <section class="doc-section" id="search-result-limit">
+        <h2>Search Result Limit</h2>
+        <p>The search endpoints (<code class="inline-code">/pricelist/search</code>, <code class="inline-code">/pricelist/cpd/search</code>, <code class="inline-code">/pricelist/tcc/search</code>, <code class="inline-code">/pricelist/cpdapn/search</code>) return at most <strong>50 entries</strong>. The response is still a plain array; the number of entries that matched before the limit is in the <code class="inline-code">X-Total-Count</code> response header.</p>
+        <p>For <code class="inline-code">term</code> searches, results are ordered by how well the medication or brand name matches before the limit is applied, so the best matches are always kept:</p>
+        <ol>
+          <li>The name is the term itself (e.g. <em>Atorvastatin</em> for <code class="inline-code">term=atorvastatin</code>, or for <code class="inline-code">term=lipitor</code> via its brand name).</li>
+          <li>A single-ingredient name that starts with the term (e.g. <em>Metformin HCl ER</em>).</li>
+          <li>The term as one ingredient of a combination, or a whole word elsewhere in the name (e.g. <em>Amlodipine-Atorvastatin</em>).</li>
+          <li>The term only inside a longer word (e.g. <em>Levalbuterol</em> for <code class="inline-code">term=albuterol</code>).</li>
+        </ol>
+        <p>Entries that match equally well keep catalog order. <code class="inline-code">ndc</code> and <code class="inline-code">gpi</code> lookups are not reordered. The <code class="inline-code">treatment_category</code> filter is applied before the limit, so <code class="inline-code">X-Total-Count</code> counts only entries that pass it.</p>
+        <div class="code-block">
+          <div class="code-block-header">
+            <span class="code-block-lang">cURL — read the total match count</span>
+            <button class="copy-btn">Copy</button>
+          </div>
+          <pre>curl -s -D - -o /dev/null "https://api.costplusdrugs.com/pricelist/search?term=estradiol" | grep -i x-total-count
+<span class="tok-cmd"># X-Total-Count: 78   (the response body holds the best 50)</span></pre>
+        </div>
+        <div class="callout info">
+          <span class="callout-icon">ℹ️</span>
+          <span>When <code class="inline-code">X-Total-Count</code> is more than 50, narrow the search with <code class="inline-code">strength</code> or <code class="inline-code">treatment_category</code>, or look products up by <code class="inline-code">ndc</code>. Lookups by <code class="inline-code">external_sku</code> return a single object and have no count header. The full-list endpoints (<code class="inline-code">/pricelist/all</code>, <code class="inline-code">/pricelist/cpd</code>, <code class="inline-code">/pricelist/tcc</code>, <code class="inline-code">/pricelist/cpdapn</code>, <code class="inline-code">/pricelist/cpd/simplified</code>) are not limited.</span>
+        </div>
+      </section>
+
       <!-- Endpoint: /pricelist/all -->
       <section class="doc-section" id="endpoint-all">
         <h2>GET /pricelist/all</h2>
@@ -280,7 +311,7 @@ treatment_category=High%20Cholesterol,Diabetes</pre>
       <!-- Endpoint: /pricelist/search -->
       <section class="doc-section" id="endpoint-search">
         <h2>GET /pricelist/search</h2>
-        <p>Search across all channels by NDC or drug name term. Optionally include a patient address to surface nearby TCC and CPDAPN pharmacies.</p>
+        <p>Search across all channels by NDC or drug name term. Optionally include a patient address to surface nearby TCC and CPDAPN pharmacies. Returns at most 50 entries, best name matches first; the full match count is in the <code class="inline-code">X-Total-Count</code> header. See <a href="#search-result-limit">Search Result Limit</a>.</p>
 
         <div class="endpoint">
           <div class="endpoint-header">
@@ -294,7 +325,7 @@ treatment_category=High%20Cholesterol,Diabetes</pre>
 
         <div class="callout info">
           <span class="callout-icon">ℹ️</span>
-          <span>Provide <strong>at least one</strong> of <code class="inline-code">ndc</code> or <code class="inline-code">term</code>. If <code class="inline-code">no_substitutions=true</code>, <code class="inline-code">ndc</code> is required.</span>
+          <span>Provide <strong>one</strong> of <code class="inline-code">ndc</code>, <code class="inline-code">gpi</code> or <code class="inline-code">term</code> (checked in that order), or <code class="inline-code">external_sku</code>. If <code class="inline-code">no_substitutions=true</code>, <code class="inline-code">ndc</code> is required. Each parameter may be given only once; repeating one (e.g. <code class="inline-code">term=a&amp;term=b</code>) returns <code class="inline-code">400</code>.</span>
         </div>
 
         <h3>Query Parameters</h3>
@@ -369,7 +400,7 @@ treatment_category=High%20Cholesterol,Diabetes</pre>
                 <span class="param-type">string · optional</span>
               </td>
               <td class="param-desc">
-                Fetch a single entry by its stable external SKU. When provided, all other search parameters are ignored and the response is a single object (not an array).
+                Fetch a single entry by its stable external SKU. When provided, <code class="inline-code">ndc</code>, <code class="inline-code">gpi</code>, <code class="inline-code">term</code>, <code class="inline-code">strength</code>, <code class="inline-code">no_substitutions</code> and <code class="inline-code">address</code> are ignored (<code class="inline-code">units</code>, <code class="inline-code">packs</code> and <code class="inline-code">exclude_fields</code> still apply), and the response is a single object (not an array) with <code class="inline-code">cpd_channel</code> and <code class="inline-code">tcc_channel</code> but no <code class="inline-code">cpdapn_channel</code>.
               </td>
             </tr>
             <tr>
@@ -483,6 +514,15 @@ treatment_category=High%20Cholesterol,Diabetes</pre>
   <span class="tok-key">"error"</span>: <span class="tok-str">"provide only one of units or packs"</span>
 }</pre>
         </div>
+        <div class="code-block">
+          <div class="code-block-header">
+            <span class="code-block-lang">JSON — a parameter repeated (e.g. term=a&amp;term=b)</span>
+            <button class="copy-btn">Copy</button>
+          </div>
+          <pre>{
+  <span class="tok-key">"error"</span>: <span class="tok-str">"term must be given once, as a single value"</span>
+}</pre>
+        </div>
       </section>
 
       <!-- Schema: PriceListEntry -->
@@ -532,21 +572,21 @@ treatment_category=High%20Cholesterol,Diabetes</pre>
             </tr>
             <tr>
               <td class="field-name">brand_name</td>
-              <td><span class="field-type">string</span></td>
+              <td><span class="field-type">string | null</span></td>
               <td><span class="badge-yes">Yes</span></td>
-              <td>For generics, the brand this maps to; for brands, itself.</td>
+              <td>For generics, the brand this maps to; for brands, itself. <code class="inline-code">null</code> when unknown.</td>
             </tr>
             <tr>
               <td class="field-name">pack_size</td>
               <td><span class="field-type">number</span></td>
               <td><span class="badge-yes">Yes</span></td>
-              <td>Numeric NDC pack size. If <code class="inline-code">splittable=false</code>, dispensing is in multiples of this.</td>
+              <td>Numeric NDC pack size. If <code class="inline-code">splittable=false</code>, dispensing is in multiples of this. For CPD entries this is the whole package (e.g. <code class="inline-code">1.6</code> mL for a box of two 0.8 mL pens); for TCC-only entries it is one item of the package, and <code class="inline-code">quantity</code> is the number of items (e.g. <code class="inline-code">0.5</code> mL × <code class="inline-code">10</code> syringes).</td>
             </tr>
             <tr>
               <td class="field-name">quantity</td>
               <td><span class="field-type">number</span></td>
               <td><span class="badge-yes">Yes</span></td>
-              <td>Number of packs.</td>
+              <td>Item count from the NDC record. On TCC-only entries, the number of items in the NDC package (see <code class="inline-code">pack_size</code>).</td>
             </tr>
             <tr>
               <td class="field-name">unit</td>
@@ -588,13 +628,13 @@ treatment_category=High%20Cholesterol,Diabetes</pre>
               <td class="field-name">sample_pack_size</td>
               <td><span class="field-type">number</span></td>
               <td><span class="badge-no">No</span></td>
-              <td>Default 30 for pills.</td>
+              <td>The sample amount the prices are for: 30 for splittable products, otherwise <code class="inline-code">pack_size</code>. On TCC-only entries a configured TCC sample size can replace it (e.g. 28 for a birth-control pack). Every channel on the entry prices this amount, except a TCC/CPDAPN channel with its own configured sample size (see the <a href="tcc.html#schema-tcc-channel">TCC channel schema</a>).</td>
             </tr>
             <tr>
               <td class="field-name">sample_volume</td>
               <td><span class="field-type">string</span></td>
               <td><span class="badge-no">No</span></td>
-              <td>Human-readable sample size (e.g., <code class="inline-code">30 count</code>).</td>
+              <td>Human-readable sample size (e.g., <code class="inline-code">30 count</code>, <code class="inline-code">1.6 mL</code>).</td>
             </tr>
             <tr>
               <td class="field-name">treatment_categories</td>
@@ -604,19 +644,19 @@ treatment_category=High%20Cholesterol,Diabetes</pre>
             </tr>
             <tr>
               <td class="field-name">cpd_channel</td>
-              <td><span class="field-type">object | null</span></td>
+              <td><span class="field-type">object | omitted</span></td>
               <td><span class="badge-no">No</span></td>
               <td>CPD pricing and availability. See <a href="cpd.html#schema-cpd-channel">CPD channel schema</a>.</td>
             </tr>
             <tr>
               <td class="field-name">tcc_channel</td>
-              <td><span class="field-type">object | null</span></td>
+              <td><span class="field-type">object | omitted</span></td>
               <td><span class="badge-no">No</span></td>
               <td>TCC pricing, fees, and pharmacies. See <a href="tcc.html#schema-tcc-channel">TCC channel schema</a>.</td>
             </tr>
             <tr>
               <td class="field-name">cpdapn_channel</td>
-              <td><span class="field-type">object | null</span></td>
+              <td><span class="field-type">object | omitted</span></td>
               <td><span class="badge-no">No</span></td>
               <td>CPDAPN (funded) pricing. See <a href="cpdapn.html#schema-cpdapn-channel">CPDAPN channel schema</a>.</td>
             </tr>
@@ -645,7 +685,7 @@ treatment_category=High%20Cholesterol,Diabetes</pre>
       <!-- Schema: SamplePricing -->
       <section class="doc-section" id="schema-sampleprice">
         <h2>Schema: SamplePricing</h2>
-        <p>Pricing calculated for multiple dispense quantities. Always three entries: 1×, 2×, and 3× the default sample pack size (typically 30, 60, 90 for splittable pills; 1, 2, 3 units for non-splittable). All price fields are returned as <strong>decimal strings</strong> (e.g., <code class="inline-code">"2.10"</code>).</p>
+        <p>Pricing calculated for multiple dispense quantities. Always three entries: 1×, 2×, and 3× the default sample pack size (typically 30, 60, 90 for splittable pills; 1, 2, 3 packages for non-splittable). Returned on <code class="inline-code">cpd_channel</code> only. All price fields are returned as <strong>decimal strings</strong> (e.g., <code class="inline-code">"2.10"</code>).</p>
 
         <table class="schema-table">
           <thead>
@@ -660,7 +700,7 @@ treatment_category=High%20Cholesterol,Diabetes</pre>
             <tr>
               <td class="field-name">sample_pack_price</td>
               <td><span class="field-type">string</span></td>
-              <td><code class="inline-code">sample_pack_size × price_per_unit</code>, formatted to 2 decimal places.</td>
+              <td><code class="inline-code">sample_pack_size × price_per_unit</code>, formatted to 2 decimal places. Computed from the unrounded unit cost and rounded once, half to even; <code class="inline-code">price_per_unit</code> itself is rounded to 5 places for display, so multiplying it out can differ by a cent on large amounts.</td>
             </tr>
             <tr>
               <td class="field-name">sample_pack_price_total_to_patient_without_shipping</td>
@@ -730,7 +770,7 @@ treatment_category=High%20Cholesterol,Diabetes</pre>
 GET /pricelist/tcc/search?term=atorvastatin
 GET /pricelist/cpdapn/search?ndc=67877-0511-10</pre>
         </div>
-        <p>Accept the same query parameters as <code class="inline-code">/pricelist/search</code> (<code class="inline-code">ndc</code>, <code class="inline-code">term</code>, <code class="inline-code">gpi</code>, <code class="inline-code">strength</code>, <code class="inline-code">no_substitutions</code>, <code class="inline-code">address</code>, <code class="inline-code">distance</code>, <code class="inline-code">treatment_category</code>, <code class="inline-code">units</code>, <code class="inline-code">packs</code>, <code class="inline-code">exclude_fields</code>). The TCC and CPDAPN scoped search endpoints also support the <code class="inline-code">address</code> parameter for pharmacy lookup.</p>
+        <p>Accept the same query parameters as <code class="inline-code">/pricelist/search</code> (<code class="inline-code">ndc</code>, <code class="inline-code">term</code>, <code class="inline-code">gpi</code>, <code class="inline-code">strength</code>, <code class="inline-code">no_substitutions</code>, <code class="inline-code">address</code>, <code class="inline-code">distance</code>, <code class="inline-code">treatment_category</code>, <code class="inline-code">units</code>, <code class="inline-code">packs</code>, <code class="inline-code">exclude_fields</code>). The TCC and CPDAPN scoped search endpoints also support the <code class="inline-code">address</code> parameter for pharmacy lookup. Like <code class="inline-code">/pricelist/search</code>, they return at most 50 entries with the full count in <code class="inline-code">X-Total-Count</code>; see <a href="#search-result-limit">Search Result Limit</a>.</p>
 
         <h3>GET /pricelist/treatment-categories</h3>
         <p>Returns the distinct list of <code class="inline-code">treatment_categories</code> values present across the price list, sorted alphabetically. Use this to discover valid values for the <a href="#treatment-category-filter"><code class="inline-code">treatment_category</code> filter</a>.</p>
@@ -795,17 +835,17 @@ GET /pricelist/cpdapn/search?ndc=67877-0511-10</pre>
       <section class="doc-section" id="business-rules">
         <h2>Business Rules</h2>
         <ul>
-          <li>Provide at least one of <code class="inline-code">ndc</code> or <code class="inline-code">term</code> for <code class="inline-code">/pricelist/search</code>.</li>
+          <li>Provide one of <code class="inline-code">ndc</code>, <code class="inline-code">gpi</code>, <code class="inline-code">term</code> or <code class="inline-code">external_sku</code> for <code class="inline-code">/pricelist/search</code>; each parameter at most once.</li>
           <li><code class="inline-code">no_substitutions=true</code> requires <code class="inline-code">ndc</code> and enforces exact-NDC matching.</li>
           <li>If <code class="inline-code">address</code> is provided, <code class="inline-code">tcc_channel.pharmacies</code> and <code class="inline-code">cpdapn_channel.pharmacies</code> are populated with the nearest 20 network pharmacies (default 30-mile radius, max 100 miles), sorted ascending by distance.</li>
           <li>Each channel only returns pharmacies in its own network. Chains that participate only in the funded network (e.g., Walgreens) appear in CPDAPN results and never in TCC.</li>
           <li>If a drug is excluded for a pharmacy chain, that chain will not appear in pharmacy results for that drug.</li>
           <li><code class="inline-code">/pricelist/all</code> returns CPD + TCC only. CPDAPN is available via <code class="inline-code">/pricelist/cpdapn</code> or <code class="inline-code">/pricelist/search</code>.</li>
-          <li><strong>CPD:</strong> <code class="inline-code">sample_pack_price_w_shipping_dispensing = sample_pack_price + shipping_cost + dispensing_fee</code></li>
+          <li><strong>CPD:</strong> <code class="inline-code">sample_pack_price_w_shipping_dispensing = sample_pack_price + cash_dispensing_fee + cash_shipping_cost</code></li>
           <li><strong>TCC:</strong> <code class="inline-code">sample_pack_price_w_dispensing = sample_pack_price + pharmacy_dispensing_fee + admin_fee</code></li>
           <li><strong>CPDAPN:</strong> <code class="inline-code">sample_pack_price_w_dispensing = sample_pack_price + pharmacy_dispensing_fee</code> (no admin fee)</li>
           <li>Some pharmacy chains have chain-specific dispensing fees. Always use <code class="inline-code">pharmacies[].sample_pack_price_w_dispensing</code> (or <code class="inline-code">pharmacies[].requested_quantity_price_w_dispensing</code> for a custom quantity) for patient-facing totals.</li>
-          <li><strong>Custom quantities:</strong> splittable products can be priced at any whole number of <code class="inline-code">units</code>; non-splittable products only in whole packages, so <code class="inline-code">units</code> must be a multiple of <code class="inline-code">pack_size</code> (or pass <code class="inline-code">packs</code>). Pricing uses the same <code class="inline-code">price_per_unit</code>, fees, and formulas as the sample pack fields.</li>
+          <li><strong>Custom quantities:</strong> splittable products can be priced at any whole number of <code class="inline-code">units</code>; non-splittable products only in whole packages, so <code class="inline-code">units</code> must be a multiple of <code class="inline-code">pack_size</code> (or pass <code class="inline-code">packs</code>). Pricing uses the same unit cost, fees, and formulas as the sample pack fields (the unrounded unit cost, so totals can differ by a cent from multiplying out the 5-place <code class="inline-code">price_per_unit</code>).</li>
         </ul>
       </section>
 

@@ -79,7 +79,7 @@
       <section class="doc-section" id="overview">
         <h2>Overview</h2>
         <p><strong>CPDAPN (Cost Plus Drugs Access Pharmacy Network)</strong> is the funded / leased business channel for PBMs and commercial payers. Unlike CPD (mail order) and TCC (unfunded retail), CPDAPN pricing is structured for funded benefit plan arrangements.</p>
-        <p>CPDAPN channel data lives in the <code class="inline-code">cpdapn_channel</code> field on each <a href="index.html#schema-pricelistentry">PriceListEntry</a>. This field is <code class="inline-code">null</code> for items not available on the CPDAPN channel.</p>
+        <p>CPDAPN channel data lives in the <code class="inline-code">cpdapn_channel</code> field on each <a href="index.html#schema-pricelistentry">PriceListEntry</a>. This field is omitted for items not available on the CPDAPN channel.</p>
 
         <div class="info-box">
           <div class="info-box-row">
@@ -134,7 +134,7 @@
       <!-- Endpoint: GET /pricelist/cpdapn/search -->
       <section class="doc-section" id="endpoint-cpdapn-search">
         <h2>GET /pricelist/cpdapn/search</h2>
-        <p>Search the CPDAPN price list by NDC, GPI, or term. Returns only entries with a <code class="inline-code">cpdapn_channel</code>. Supports the same parameters as <code class="inline-code">/pricelist/search</code>, including <code class="inline-code">address</code> for nearby funded-network pharmacy lookup.</p>
+        <p>Search the CPDAPN price list by NDC, GPI, or term. Returns only entries with a <code class="inline-code">cpdapn_channel</code>. Supports the same parameters as <code class="inline-code">/pricelist/search</code>, including <code class="inline-code">address</code> for nearby funded-network pharmacy lookup. Returns at most 50 entries, best name matches first; the full match count is in the <code class="inline-code">X-Total-Count</code> header. See <a href="index.html#search-result-limit">Search Result Limit</a>.</p>
 
         <div class="endpoint">
           <div class="endpoint-header">
@@ -198,7 +198,7 @@
             <tr>
               <td class="field-name">sample_pack_price</td>
               <td><span class="field-type">number</span></td>
-              <td><code class="inline-code">price_per_unit × pack_size × ndc_count</code></td>
+              <td><code class="inline-code">price_per_unit × sample size</code>, rounded to cents, where the sample size is the product's configured TCC sample size when it has one (e.g. 1 tablet, or 28 for a birth-control pack), otherwise the entry's <code class="inline-code">sample_pack_size</code>. Computed from the unrounded unit price, so it can differ by a cent from multiplying out the 5-place <code class="inline-code">price_per_unit</code>. The configured TCC sample size isn't returned as a field; when it differs from <code class="inline-code">sample_pack_size</code>, use <code class="inline-code">units</code> to price an exact amount. Same as the TCC channel.</td>
             </tr>
             <tr>
               <td class="field-name">sample_pack_price_w_dispensing</td>
@@ -257,8 +257,8 @@
             </tr>
             <tr>
               <td class="field-name">cpdapn_channel</td>
-              <td><span class="field-type">object | null</span></td>
-              <td>CPDAPN pricing. <code class="inline-code">null</code> if this drug is not available on the funded network.</td>
+              <td><span class="field-type">object | omitted</span></td>
+              <td>CPDAPN pricing. Omitted if this drug is not available on the funded network.</td>
             </tr>
           </tbody>
         </table>
@@ -340,7 +340,7 @@
       <span class="tok-key">"phone_number"</span>: <span class="tok-null">null</span>,
       <span class="tok-key">"npi"</span>: <span class="tok-str">"1457366775"</span>,
       <span class="tok-key">"effective_date"</span>: <span class="tok-str">"2025-02-02 00:00:00"</span>,
-      <span class="tok-key">"sample_pack_price_w_dispensing"</span>: <span class="tok-num">14.38</span>
+      <span class="tok-key">"sample_pack_price_w_dispensing"</span>: <span class="tok-num">13.38</span>
     },
     {
       <span class="tok-key">"name"</span>: <span class="tok-str">"Printer's Row Pharmacy"</span>,
@@ -353,7 +353,7 @@
       <span class="tok-key">"phone_number"</span>: <span class="tok-str">"773-200-2616"</span>,
       <span class="tok-key">"npi"</span>: <span class="tok-str">"1992551188"</span>,
       <span class="tok-key">"effective_date"</span>: <span class="tok-str">"2024-12-02 00:00:00"</span>,
-      <span class="tok-key">"sample_pack_price_w_dispensing"</span>: <span class="tok-num">13.33</span>
+      <span class="tok-key">"sample_pack_price_w_dispensing"</span>: <span class="tok-num">12.33</span>
     }
   ]
 }</pre>
@@ -361,7 +361,7 @@
 
         <div class="callout warn">
           <span class="callout-icon">⚠️</span>
-          <span>Use <code class="inline-code">pharmacies[].sample_pack_price_w_dispensing</code> — not <code class="inline-code">cpdapn_channel.sample_pack_price_w_dispensing</code> — for pharmacy-specific pricing. In this example the Walgreens total is $14.38 versus the $12.33 standard.</span>
+          <span>Use <code class="inline-code">pharmacies[].sample_pack_price_w_dispensing</code> — not <code class="inline-code">cpdapn_channel.sample_pack_price_w_dispensing</code> — for pharmacy-specific pricing. In this example the Walgreens total is $13.38 versus the $12.33 standard.</span>
         </div>
       </section>
 
