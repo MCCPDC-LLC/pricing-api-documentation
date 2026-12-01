@@ -288,7 +288,7 @@
             <tr>
               <td class="field-name">cash_dispensing_fee</td>
               <td><span class="field-type">number</span></td>
-              <td>Dispensing fee for cash-pay orders (USD).</td>
+              <td>Dispensing fee for cash-pay orders (USD), charged once per prescription. Set per product; most are $5, and some (such as specialty medications) are higher. It does not depend on cold-chain status.</td>
             </tr>
             <tr>
               <td class="field-name">insurance_dispensing_fee</td>
@@ -468,7 +468,7 @@
             <button class="copy-btn">Copy</button>
           </div>
           <pre>patient_total = (sample_pack_size × price_per_unit)
-              + cash_dispensing_fee      <span class="tok-cmd">// $5 standard · $15 cold-chain</span>
+              + cash_dispensing_fee      <span class="tok-cmd">// per product, usually $5</span>
               + cash_shipping_cost       <span class="tok-cmd">// $5.25 standard · $55 cold-chain</span></pre>
         </div>
         <p>This is pre-computed in <code class="inline-code">cpd_channel.sample_pack_price_w_shipping_dispensing</code> for the default <code class="inline-code">sample_pack_size</code> only. Per-quantity totals without shipping are in <code class="inline-code">sample_pricing[].sample_pack_price_total_to_patient_without_shipping</code>. For any other amount, pass <code class="inline-code">units</code> or <code class="inline-code">packs</code> and read <code class="inline-code">cpd_channel.requested_quantity_pricing.price_w_shipping_dispensing</code>.</p>

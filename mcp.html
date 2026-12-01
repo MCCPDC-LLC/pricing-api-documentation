@@ -176,7 +176,7 @@
         </table>
         <p>The <code class="inline-code">search</code> tool and all <code class="inline-code">pricelist_*_search</code> tools accept optional <code class="inline-code">units</code> or <code class="inline-code">packs</code> to price a specific amount instead of the default pack size: any whole number of units for splittable products, or whole packages for non-splittable ones. Each result's <code class="inline-code">bottom_line</code> then reflects that amount. See <a href="index.html#custom-quantity">Custom Quantity Pricing</a>.</p>
         <p>These tools return the best <strong>20</strong> matches by default, ranked with exact name matches first. Pass <code class="inline-code">limit</code> (1–50) to change that. When more listings matched, the result includes <code class="inline-code">total_results</code> and the summary suggests adding a strength to narrow the search. Listings with no current price are left out. See <a href="index.html#search-result-limit">Search Result Limit</a> for the underlying API's 50-entry limit.</p>
-        <p>The full-catalog tools (<code class="inline-code">pricelist_all</code>, <code class="inline-code">pricelist_cpd</code>, <code class="inline-code">pricelist_tcc</code>, <code class="inline-code">pricelist_cpd_simplified</code>) are paged: they return <strong>50</strong> entries per page by default. Pass <code class="inline-code">page</code> (starting at 1) and <code class="inline-code">page_size</code> (1–100). Each result includes <code class="inline-code">page</code>, <code class="inline-code">page_size</code>, <code class="inline-code">total_results</code>, <code class="inline-code">total_pages</code> and <code class="inline-code">next_page</code>, which is <code class="inline-code">null</code> on the last page. Listings with no current price are left out before paging (except in <code class="inline-code">pricelist_cpd_simplified</code>, which only lists CPD prices).</p>
+        <p>The full-catalog tools (<code class="inline-code">pricelist_all</code>, <code class="inline-code">pricelist_cpd</code>, <code class="inline-code">pricelist_tcc</code>, <code class="inline-code">pricelist_cpd_simplified</code>) are paged: they return <strong>20</strong> entries per page by default. Pass integer <code class="inline-code">page</code> (starting at 1) and <code class="inline-code">page_size</code> (1–100). On <code class="inline-code">pricelist_all</code>, <code class="inline-code">pricelist_cpd</code> and <code class="inline-code">pricelist_tcc</code>, pass <code class="inline-code">compact: true</code> to leave out each entry's <code class="inline-code">equivalent_ndcs</code> list for a smaller response. Each result includes <code class="inline-code">page</code>, <code class="inline-code">page_size</code>, <code class="inline-code">total_results</code>, <code class="inline-code">total_pages</code> and <code class="inline-code">next_page</code>, which is <code class="inline-code">null</code> on the last page. Listings with no current price are left out before paging (except in <code class="inline-code">pricelist_cpd_simplified</code>, which only lists CPD prices).</p>
       </section>
 
       <!-- Tools: Order Estimation -->
@@ -190,8 +190,23 @@
             <tr><td class="field-name">order_estimate</td><td>Total delivered cost of a CPD mail-order (DTC) shipment for one or more prescriptions. Set <code class="inline-code">autorefill</code> to also compare the annualized cost of a 30-day supply refilled monthly vs. a 90-day supply refilled quarterly.</td></tr>
             <tr><td class="field-name">order_estimate_tcc</td><td>Total cost of filling prescriptions through TCC at a retail pharmacy. No shipping, no combined per-order fee — each item prices independently, optionally against the nearest pharmacy when an <code class="inline-code">address</code> is given.</td></tr>
             <tr><td class="field-name">order_estimate_compare</td><td>Prices the same prescriptions under both DTC and TCC and reports which channel is cheaper overall, with the dollar savings.</td></tr>
+            <tr><td class="field-name">shipping_rates</td><td>The CPD mail-order shipping and dispensing-fee schedule (below). Pass <code class="inline-code">rx_count</code> (1–25), and optionally <code class="inline-code">destination_state</code>, to get the standard and expedited shipping and dispensing fees for that many prescriptions in one shipment.</td></tr>
           </tbody>
         </table>
+        <h3>Shipping rates</h3>
+        <p>Shipping is charged once per shipment and dispensing fees once per prescription. The order estimation tools and <code class="inline-code">shipping_rates</code> use the same schedule.</p>
+        <table class="schema-table">
+          <thead><tr><th>Prescriptions per shipment</th><th>Standard shipping</th><th>Expedited shipping</th></tr></thead>
+          <tbody>
+            <tr><td>1–2</td><td>$5.25</td><td>$15.00</td></tr>
+            <tr><td>3–4</td><td>$7.50</td><td>$15.00</td></tr>
+            <tr><td>5–6</td><td>$9.50</td><td>$20.00</td></tr>
+            <tr><td>7+</td><td>$16.00</td><td>$25.00</td></tr>
+            <tr><td>Alaska / Hawaii</td><td>Same tiers</td><td>$25.00 flat</td></tr>
+            <tr><td>Cold-chain shipment</td><td>$55.00 flat</td><td>$55.00 flat</td></tr>
+          </tbody>
+        </table>
+        <p>Dispensing fee: charged once per prescription at each product's own fee (<code class="inline-code">cpd_channel.cash_dispensing_fee</code>), usually $5.00 and higher for some products such as specialty medications. Cold-chain status doesn't change it. Cold-chain prescriptions ship together in their own shipment, separate from everything else. Team Cuban Card pickup has no shipping charge.</p>
         <h3>Prescription quantities</h3>
         <p>Each item in an order can specify how much to fill. Use at most one of these per item:</p>
         <table class="param-table">
